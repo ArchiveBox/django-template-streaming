@@ -23,7 +23,7 @@ def _csrf_callback(callback, request):
     return type(values.get("middleware")) is CsrfViewMiddleware and values.get("request") is request
 
 
-def stream_ui_response(request, response, *, defer_key):
+def stream_ui_response(request, response, *, defer_key, on_stream=None):
     """Opt in a trusted template that can finish rendering after sending headers."""
     if (
         not isinstance(request, ASGIRequest)
@@ -97,6 +97,8 @@ def stream_ui_response(request, response, *, defer_key):
         streamed.cookies = rendered.cookies
         streamed.context_data = rendered.context_data
         streamed._resource_closers.extend(rendered._resource_closers)
+        if on_stream is not None:
+            on_stream(streamed)
         return streamed
 
     response.context_data[defer_key] = defer
