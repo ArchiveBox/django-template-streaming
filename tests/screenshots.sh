@@ -33,3 +33,7 @@ grep -aq "</ul>" chunks.log
 capture gzip 18 "curl -fsSi --compressed $url"
 grep -aq "Content-Encoding.*: gzip" gzip.log
 grep -aq "</ul>" gzip.log
+capture buffered 18 "curl -fsSi --raw ${url}?early"
+grep -aq "ETag.*: " buffered.log
+grep -aq "Content-Length.*: " buffered.log
+grep -aq "</ul>" buffered.log
