@@ -29,17 +29,17 @@ register = Library()
 
 
 @register.simple_tag(takes_context=True)
-def permission_rows(context):
+def book_rows(context):
     def render_rows():
-        return render_to_string("rows.html", {"permissions": context["permissions"]})
+        return render_to_string("rows.html", {"books": context["books"]})
 
     defer = context.get("defer_rows")
     return defer(render_rows) if defer else render_rows()
 
 
-class PermissionsMiddleware(UIGZipMiddleware):
+class BooksMiddleware(UIGZipMiddleware):
     def process_template_response(self, request, response):
-        if response.template_name == "permissions.html":
+        if response.template_name == "books.html":
             stream_ui_response(request, response, defer_key="defer_rows")
         if "late" in request.GET:
             response.add_post_render_callback(set_response_etag)
@@ -47,17 +47,17 @@ class PermissionsMiddleware(UIGZipMiddleware):
 
 
 @csrf_protect
-def permissions(request):
-    from django.contrib.auth.models import Permission
+def books(request):
+    from catalog.models import Book
 
-    rows = Permission.objects.filter(content_type__app_label="auth", content_type__model="user").order_by("codename")
-    response = TemplateResponse(request, "permissions.html", {"permissions": rows})
+    rows = Book.objects.filter(author="Jane Austen").order_by("title")
+    response = TemplateResponse(request, "books.html", {"books": rows})
     if "early" in request.GET:
         response.add_post_render_callback(set_response_etag)
     return response
 
 
-urlpatterns = [path("permissions/", permissions)]
+urlpatterns = [path("books/", books)]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -66,8 +66,8 @@ def project(tmp_path_factory):
         ROOT_URLCONF=__name__,
         SECRET_KEY=token_urlsafe(),
         ALLOWED_HOSTS=["127.0.0.1"],
-        INSTALLED_APPS=["django.contrib.auth", "django.contrib.contenttypes"],
-        MIDDLEWARE=["django.middleware.common.CommonMiddleware", f"{__name__}.PermissionsMiddleware"],
+        INSTALLED_APPS=["catalog"],
+        MIDDLEWARE=["django.middleware.common.CommonMiddleware", f"{__name__}.BooksMiddleware"],
         DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": tmp_path_factory.mktemp("db") / "db.sqlite3"}},
         TEMPLATES=[
             {
@@ -78,7 +78,10 @@ def project(tmp_path_factory):
         ],
     )
     django.setup()
-    call_command("migrate", interactive=False, verbosity=0)
+    call_command("migrate", run_syncdb=True, interactive=False, verbosity=0)
+    from catalog.models import load_books
+
+    load_books()
 
 
 @pytest.fixture(scope="module")
@@ -92,7 +95,7 @@ def server():
         thread = threading.Thread(target=app.run, kwargs={"sockets": [listener]})
         thread.start()
         try:
-            yield f"http://{host}:{listener.getsockname()[1]}/permissions/"
+            yield f"http://{host}:{listener.getsockname()[1]}/books/"
         finally:
             app.should_exit = True
             thread.join()
@@ -104,10 +107,10 @@ def buffered():
         thread = threading.Thread(target=httpd.serve_forever)
         thread.start()
         try:
-            response = requests.get(f"http://127.0.0.1:{httpd.server_port}/permissions/", timeout=15)
+            response = requests.get(f"http://127.0.0.1:{httpd.server_port}/books/", timeout=15)
             assert response.status_code == 200
             assert "Transfer-Encoding" not in response.headers
-            assert response.text.count("<li>") == 4 and "<li>Can change user</li>" in response.text
+            assert response.text.count("<li>") == 4 and "<li>Pride and Prejudice</li>" in response.text
             yield response.content
         finally:
             httpd.shutdown()
