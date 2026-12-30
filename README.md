@@ -1,11 +1,20 @@
 # django-template-streaming
 
-Send the start of a Django page while a template tag renders the rest. Under ASGI, the heading, permission rows and closing tag arrive in three chunks. Here curl shows the size of each chunk in hexadecimal.
+[![Tests](https://github.com/ArchiveBox/django-template-streaming/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ArchiveBox/django-template-streaming/actions/workflows/tests.yml)
+![Django 5.2+](https://img.shields.io/badge/Django-5.2%2B-0C4B33?logo=django&logoColor=white)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-306998?logo=python&logoColor=white)
+
+🌊 Send the start of a Django page while a template tag renders the rest. Under ASGI, the heading, permission rows and closing tag arrive in three chunks. Here curl shows the size of each chunk in hexadecimal.
 
 ![Raw HTTP chunks from a Django permissions list](docs/images/chunks.png)
 
 ```sh
 uv add git+https://github.com/ArchiveBox/django-template-streaming.git
+```
+
+```mermaid
+flowchart LR
+    A["TemplateResponse"] --> B["Opening HTML"] --> C["Deferred block"] --> D["Closing HTML"]
 ```
 
 Opt in a trusted `TemplateResponse` from your middleware. Choose a block that can finish after headers and cookies have been sent.
