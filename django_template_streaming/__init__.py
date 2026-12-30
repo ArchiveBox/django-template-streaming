@@ -2,6 +2,7 @@
 
 from gzip import GzipFile
 from inspect import getclosurevars, isfunction
+from pathlib import Path
 from secrets import randbelow, token_hex
 
 from asgiref.sync import sync_to_async
@@ -23,7 +24,34 @@ def _csrf_callback(callback, request):
     return type(values.get("middleware")) is CsrfViewMiddleware and values.get("request") is request
 
 
-def stream_ui_response(request, response, *, defer_key, on_stream=None):
+def render_deferred_template(context, template_name, *, defer_key, values, prepare_key=None):
+    """Render an include using the current block's context, immediately or after headers."""
+    template = context.template.engine.get_template(template_name)
+    prepare = context.get(prepare_key) if prepare_key else None
+    defer = context.get(defer_key)
+
+    def render():
+        if prepare:
+            prepare()
+        with target.push(values() if callable(values) else values):
+            return template.render(target)
+
+    if not defer:
+        target = context
+        return render()
+    # The outer template may pop loop and block variables before the deferred
+    # renderer runs. Nested includes must not register another deferred block.
+    captured = context.flatten()
+    captured.pop(defer_key, None)
+    if prepare_key:
+        captured.pop(prepare_key, None)
+    target = context.new(captured)
+    return defer(render)
+
+
+def stream_ui_response(
+    request, response, *, defer_key, on_stream=None, template_path=None, template_dirs=None, middleware_chains=None, installed_apps=None
+):
     """Opt in a trusted template that can finish rendering after sending headers."""
     if (
         not isinstance(request, ASGIRequest)
@@ -38,6 +66,23 @@ def stream_ui_response(request, response, *, defer_key, on_stream=None):
         or response.context_data is None
     ):
         return response
+
+    # An override may set cookies or transform HTML during rendering, after
+    # headers would have been sent. Only opt in the checked configuration.
+    if middleware_chains is not None and tuple(settings.MIDDLEWARE) not in middleware_chains:
+        return response
+    if installed_apps is not None and tuple(settings.INSTALLED_APPS) != tuple(installed_apps):
+        return response
+    if template_dirs is not None and (
+        len(settings.TEMPLATES) != 1
+        or set(settings.TEMPLATES[0].get("OPTIONS", ())) - {"context_processors"}
+        or any(Path(directory) not in template_dirs for directory in settings.TEMPLATES[0].get("DIRS", ()))
+    ):
+        return response
+    if template_path is not None:
+        template = response.resolve_template(response.template_name)
+        if Path(template.origin.name) != Path(template_path):
+            return response
 
     # Admin's native csrf_protect callback only sets headers and cookies. It
     # can run on the shell, but other callbacks may need the complete HTML.

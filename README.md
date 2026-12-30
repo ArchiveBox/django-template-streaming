@@ -30,18 +30,16 @@
 
    ```python
    from django import template
-   from django.template.loader import render_to_string
+   from django_template_streaming import render_deferred_template
 
    register = template.Library()
 
 
    @register.simple_tag(takes_context=True)
    def render_rows(context):
-       def render():
-           return render_to_string("rows.html", {"rows": context["rows"]})
-
-       defer = context.get("defer_rows")
-       return defer(render) if defer else render()
+       return render_deferred_template(
+           context, "rows.html", defer_key="defer_rows", values={"rows": context["rows"]}
+       )
    ```
 
 4. **`templates/list.html`**
@@ -79,4 +77,4 @@ Django renders the complete page under WSGI, in debug mode, for range requests o
 
 ![The complete catalog page has an ETag and a length of 143 bytes](docs/images/buffered.png)
 
-[Django TemplateResponse](https://docs.djangoproject.com/en/5.2/ref/template-response/) · [ArchiveBox settings page](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/core/settings_stream.py) · django-render-block ([PyPI](https://pypi.org/project/django-render-block/), [GitHub](https://github.com/clokep/django-render-block))
+[Django TemplateResponse](https://docs.djangoproject.com/en/5.2/ref/template-response/) · django-render-block ([PyPI](https://pypi.org/project/django-render-block/), [GitHub](https://github.com/clokep/django-render-block))

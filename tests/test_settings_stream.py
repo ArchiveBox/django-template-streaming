@@ -17,30 +17,25 @@ from django.core.asgi import get_asgi_application
 from django.core.management import call_command
 from django.core.wsgi import get_wsgi_application
 from django.template import Library
-from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.urls import path
 from django.utils.cache import set_response_etag
 from django.views.decorators.csrf import csrf_protect
 
-from django_template_streaming import UIGZipMiddleware, stream_ui_response
+from django_template_streaming import UIGZipMiddleware, render_deferred_template, stream_ui_response
 
 register = Library()
 
 
 @register.simple_tag(takes_context=True)
 def book_rows(context):
-    def render_rows():
-        return render_to_string("rows.html", {"books": context["books"]})
-
-    defer = context.get("defer_rows")
-    return defer(render_rows) if defer else render_rows()
+    return render_deferred_template(context, "rows.html", defer_key="defer_rows", values={"books": context["books"]})
 
 
 class BooksMiddleware(UIGZipMiddleware):
     def process_template_response(self, request, response):
         if response.template_name == "books.html":
-            stream_ui_response(request, response, defer_key="defer_rows")
+            stream_ui_response(request, response, defer_key="defer_rows", template_path=Path(__file__).parent / "templates" / "books.html")
         if "late" in request.GET:
             response.add_post_render_callback(set_response_etag)
         return response
