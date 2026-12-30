@@ -25,7 +25,11 @@ def _csrf_callback(callback, request):
 
 
 def render_deferred_template(context, template_name, *, defer_key, values, prepare_key=None):
-    """Render an include using the current block's context, immediately or after headers."""
+    """Call from a custom template tag at the point where the slower section belongs. Use the same `defer_key` as `stream_ui_response`.
+
+    The tag keeps the current template variables for later rendering. Supply a function as `values` to fetch the section's
+    data only when it renders. If streaming is unavailable, the tag renders it immediately.
+    """
     template = context.template.engine.get_template(template_name)
     prepare = context.get(prepare_key) if prepare_key else None
     defer = context.get(defer_key)
@@ -52,7 +56,12 @@ def render_deferred_template(context, template_name, *, defer_key, values, prepa
 def stream_ui_response(
     request, response, *, defer_key, on_stream=None, template_path=None, template_dirs=None, middleware_chains=None, installed_apps=None
 ):
-    """Opt in a trusted template that can finish rendering after sending headers."""
+    """Call in a view before returning an unrendered `TemplateResponse` to display the start of a page sooner.
+
+    For eligible ASGI requests with `DEBUG=False`, the function adds `defer_key` to the response context.
+    When Django renders the page, the browser receives the opening HTML before the section marked by `render_deferred_template`.
+    Set cookies and headers before this section runs.
+    """
     if (
         not isinstance(request, ASGIRequest)
         or request.method != "GET"
@@ -176,7 +185,11 @@ async def _compress_async_ui(sequence, max_random_bytes):
 
 
 class UIGZipMiddleware(GZipMiddleware):
-    """Flush each async chunk off the event loop on routes selected by the host."""
+    """Add this class to `MIDDLEWARE` to send compressed page sections as they become available.
+
+    When a browser accepts gzip, Django compresses each chunk of an asynchronous response and updates the response headers.
+    The browser can display the first chunk while the server prepares the next one.
+    """
 
     def process_response(self, request, response):
         if request.method not in {"GET", "HEAD"} or request.headers.get("Range") or response.status_code != 200:

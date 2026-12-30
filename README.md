@@ -76,3 +76,48 @@ Django renders the complete page under WSGI, in debug mode, for range requests o
 ![The complete catalog page has an ETag and a length of 143 bytes](docs/images/buffered.png)
 
 [Django TemplateResponse](https://docs.djangoproject.com/en/5.2/ref/template-response/) · django-render-block ([PyPI](https://pypi.org/project/django-render-block/), [GitHub](https://github.com/clokep/django-render-block))
+
+## API Reference
+
+[`render_deferred_template`](#render_deferred_template) · [`stream_ui_response`](#stream_ui_response) · [`UIGZipMiddleware`](#uigzipmiddleware)
+
+### `render_deferred_template`
+
+[`from django_template_streaming import render_deferred_template`](django_template_streaming/__init__.py#L27)
+
+Call from a custom template tag at the point where the slower section belongs. Use the same `defer_key` as [`stream_ui_response`](#stream_ui_response).
+
+The tag keeps the current template variables for later rendering. Supply a function as `values` to fetch the section's
+data only when it renders. If streaming is unavailable, the tag renders it immediately.
+
+```python
+render_deferred_template(
+    context, template_name, *, defer_key, values, prepare_key=None,
+)
+```
+
+### `stream_ui_response`
+
+[`from django_template_streaming import stream_ui_response`](django_template_streaming/__init__.py#L56)
+
+Call in a view before returning an unrendered `TemplateResponse` to display the start of a page sooner.
+
+For eligible ASGI requests with `DEBUG=False`, the function adds `defer_key` to the response context.
+When Django renders the page, the browser receives the opening HTML before the section marked by [`render_deferred_template`](#render_deferred_template).
+Set cookies and headers before this section runs.
+
+```python
+stream_ui_response(
+    request, response, *, defer_key, on_stream=None, template_path=None,
+    template_dirs=None, middleware_chains=None, installed_apps=None,
+)
+```
+
+### `UIGZipMiddleware`
+
+[`from django_template_streaming import UIGZipMiddleware`](django_template_streaming/__init__.py#L187)
+
+Add this class to `MIDDLEWARE` to send compressed page sections as they become available.
+
+When a browser accepts gzip, Django compresses each chunk of an asynchronous response and updates the response headers.
+The browser can display the first chunk while the server prepares the next one.
