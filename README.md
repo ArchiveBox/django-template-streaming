@@ -37,9 +37,7 @@
 
    @register.simple_tag(takes_context=True)
    def render_rows(context):
-       return render_deferred_template(
-           context, "rows.html", defer_key="defer_rows", values={"rows": context["rows"]}
-       )
+       return render_deferred_template(context, "rows.html", defer_key="defer_rows", values={"rows": context["rows"]})
    ```
 
 4. **`templates/list.html`**
