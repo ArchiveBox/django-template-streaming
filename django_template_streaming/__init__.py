@@ -181,8 +181,6 @@ class UIGZipMiddleware(GZipMiddleware):
     def process_response(self, request, response):
         if request.method not in {"GET", "HEAD"} or request.headers.get("Range") or response.status_code != 200:
             return response
-        if not isinstance(response, StreamingHttpResponse) or not response.is_async:
-            return super().process_response(request, response)
         if response.has_header("Content-Encoding"):
             return response
         # Django's gzip check also matches gzip;q=0, which opts out.
@@ -190,6 +188,8 @@ class UIGZipMiddleware(GZipMiddleware):
         encodings = map(MediaType, request.headers.get("Accept-Encoding", "").split(","))
         if not any(encoding.main_type == "gzip" and not encoding.sub_type and encoding.quality > 0 for encoding in encodings):
             return response
+        if not isinstance(response, StreamingHttpResponse) or not response.is_async:
+            return super().process_response(request, response)
         response.streaming_content = _compress_async_ui(response.streaming_content, self.max_random_bytes)
         response.headers.pop("Content-Length", None)
         if (etag := response.get("ETag")) and etag.startswith('"'):

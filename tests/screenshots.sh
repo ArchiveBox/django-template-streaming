@@ -37,3 +37,7 @@ capture buffered 18 "curl -fsSi --raw ${url}?early"
 grep -aq "ETag.*: " buffered.log
 grep -aq "Content-Length.*: " buffered.log
 grep -aq "</ul>" buffered.log
+capture identity 22 "curl -fsSi -H 'Accept-Encoding: gzip;q=0' ${url}?repeat"
+grep -aq "Vary.*: Accept-Encoding" identity.log
+grep -aq "</ul>" identity.log
+if grep -aq "Content-Encoding: gzip" identity.log; then exit 1; fi

@@ -149,3 +149,8 @@ def test_range_and_repeated_block(server, buffered):
     repeated = requests.get(f"{server}?repeat", timeout=15)
     assert "Transfer-Encoding" not in repeated.headers
     assert repeated.text.count("<li>") == 8 and "render-" not in repeated.text
+    assert repeated.headers["Content-Encoding"] == "gzip"
+    plain = requests.get(f"{server}?repeat", headers={"Accept-Encoding": "br, gzip;q=0"}, timeout=15)
+    assert "Content-Encoding" not in plain.headers
+    assert "Accept-Encoding" in plain.headers["Vary"]
+    assert plain.content == repeated.content
