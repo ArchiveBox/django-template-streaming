@@ -1,0 +1,151 @@
+"""Stream one deferred template block under ASGI."""
+
+from gzip import GzipFile
+from inspect import getclosurevars, isfunction
+from secrets import randbelow, token_hex
+
+from asgiref.sync import sync_to_async
+from django.conf import settings
+from django.core.handlers.asgi import ASGIRequest
+from django.http import StreamingHttpResponse
+from django.http.request import MediaType
+from django.middleware.csrf import CsrfViewMiddleware
+from django.middleware.gzip import GZipMiddleware
+from django.template.response import TemplateResponse
+from django.utils.cache import patch_vary_headers
+from django.utils.text import StreamingBuffer
+
+
+def _csrf_callback(callback, request):
+    if not isfunction(callback) or callback.__module__ != "django.utils.decorators":
+        return False
+    values = getclosurevars(callback).nonlocals
+    return type(values.get("middleware")) is CsrfViewMiddleware and values.get("request") is request
+
+
+def stream_ui_response(request, response, *, defer_key):
+    """Opt in a trusted template that can finish rendering after sending headers."""
+    if (
+        not isinstance(request, ASGIRequest)
+        or request.method != "GET"
+        or request.headers.get("Range")
+        or type(response) is not TemplateResponse
+        or response.status_code != 200
+        or response.is_rendered
+        # The opt-in admin timing wraps render() to measure the complete page.
+        or "render" in vars(response)
+        or settings.DEBUG
+        or response.context_data is None
+    ):
+        return response
+
+    # Admin's native csrf_protect callback only sets headers and cookies. It
+    # can run on the shell, but other callbacks may need the complete HTML.
+    callbacks = list(response._post_render_callbacks)
+    if not all(_csrf_callback(callback, request) for callback in callbacks):
+        return response
+
+    marker = f"render-{token_hex(16)}"
+    renderers = []
+
+    def defer(renderer):
+        renderers.append(renderer)
+        return marker
+
+    # Template conditions may check whether a deferred block is available.
+    # Only the corresponding template tag should invoke its renderer.
+    defer.do_not_call_in_templates = True
+
+    def after_render(rendered):
+        rendered.context_data.pop(defer_key, None)
+        if not renderers:
+            return rendered
+        boundary = marker.encode(rendered.charset)
+        # Outer middleware can register a callback after this one. Give it a
+        # complete buffered document, just as if the remaining content had rendered inline.
+        if len(renderers) != 1 or rendered.content.count(boundary) != 1:
+            rendered.content = rendered.rendered_content
+            return rendered
+
+        prefix, _, suffix = rendered.content.partition(boundary)
+        render_remaining = renderers.pop()
+        charset = rendered.charset
+        if rendered._post_render_callbacks != [*callbacks, after_render]:
+            # Complete the already-rendered document in place. Re-rendering its
+            # prefix could discard per-request icon definitions emitted there.
+            rendered.content = prefix + render_remaining().encode(charset) + suffix
+            return rendered
+
+        async def body():
+            yield prefix
+            remaining = (await sync_to_async(render_remaining, thread_sensitive=True)()).encode(charset)
+            # Compression now runs off the event loop. Splitting this already
+            # buffered HTML would add a thread handoff and gzip flush per 64 KB,
+            # amplifying GIL contention under concurrent renders. ASGIHandler
+            # still bounds network writes after compression (or without gzip).
+            yield remaining
+            yield suffix
+
+        streamed = StreamingHttpResponse(
+            body(),
+            status=rendered.status_code,
+            reason=rendered.reason_phrase,
+            charset=rendered.charset,
+            headers=rendered.headers,
+        )
+        streamed.headers.pop("Content-Length", None)
+        streamed.cookies = rendered.cookies
+        streamed.context_data = rendered.context_data
+        streamed._resource_closers.extend(rendered._resource_closers)
+        return streamed
+
+    response.context_data[defer_key] = defer
+    response.add_post_render_callback(after_render)
+    return response
+
+
+async def _compress_async_ui(sequence, max_random_bytes):
+    buffer = StreamingBuffer()
+    filename = "a" * randbelow(max_random_bytes) if max_random_bytes else None
+    compressor = GzipFile(filename=filename, mode="wb", compresslevel=6, fileobj=buffer, mtime=0)
+
+    def compress(chunk):
+        compressor.write(chunk)
+        compressor.flush()
+        return buffer.read()
+
+    try:
+        yield buffer.read()
+        async for chunk in sequence:
+            # zlib releases the GIL, but a synchronous call still blocks the
+            # ASGI loop until it can acquire it again. Under concurrent renders
+            # that stalls unrelated requests and holds their admission slots.
+            yield await sync_to_async(compress, thread_sensitive=True)(chunk)
+    finally:
+        # Use the same executor so cancellation cannot close the compressor
+        # while an outstanding write is still running in that thread.
+        await sync_to_async(compressor.close, thread_sensitive=True)()
+    yield buffer.read()
+
+
+class UIGZipMiddleware(GZipMiddleware):
+    """Flush each async chunk off the event loop on routes selected by the host."""
+
+    def process_response(self, request, response):
+        if request.method not in {"GET", "HEAD"} or request.headers.get("Range") or response.status_code != 200:
+            return response
+        if not isinstance(response, StreamingHttpResponse) or not response.is_async:
+            return super().process_response(request, response)
+        if response.has_header("Content-Encoding"):
+            return response
+        # Django's gzip check also matches gzip;q=0, which opts out.
+        patch_vary_headers(response, ("Accept-Encoding",))
+        encodings = map(MediaType, request.headers.get("Accept-Encoding", "").split(","))
+        if not any(encoding.main_type == "gzip" and not encoding.sub_type and encoding.quality > 0 for encoding in encodings):
+            return response
+        response.streaming_content = _compress_async_ui(response.streaming_content, self.max_random_bytes)
+        response.headers.pop("Content-Length", None)
+        if (etag := response.get("ETag")) and etag.startswith('"'):
+            response["ETag"] = "W/" + etag
+        response["Content-Encoding"] = "gzip"
+        return response

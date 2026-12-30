@@ -1,0 +1,2 @@
+<h1>User permissions</h1>
+{% if "form" in request.GET %}{% csrf_token %}{% endif %}<ul>{% permission_rows %}{% if "repeat" in request.GET %}{% permission_rows %}{% endif %}</ul>
