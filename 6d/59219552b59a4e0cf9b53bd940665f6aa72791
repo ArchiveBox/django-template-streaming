@@ -1,0 +1,51 @@
+README.md
+  s_cad17d8a303d4d::t_8524e1d9aac328 2-23,27-48
+  s_4d5480e7cb9b7a::t_7f1454e320e275 24-26
+  s_4d5480e7cb9b7a::t_35204d54f6876c 1
+django_template_streaming/__init__.py
+  s_4d5480e7cb9b7a::t_4b95ef3da29ae0 1-43,45-56,58-97,100-151
+  s_4d5480e7cb9b7a::t_db7c890d8ebe7b 44,57,98-99
+tests/screenshots.sh
+  s_4d5480e7cb9b7a::t_f81c20d4170068 1-10,12,14-29,32,35
+  s_4d5480e7cb9b7a::t_2bc4b8c052073b 11,13,30-31,33-34
+.github/workflows/tests.yml
+  s_4d5480e7cb9b7a::t_03d99e5c42ca1d 1-41
+.gitignore
+  s_4d5480e7cb9b7a::t_0f90b0c969dc7e 1-6
+LICENSE
+  s_4d5480e7cb9b7a::t_5bd97faa1245c5 1-21
+pyproject.toml
+  s_4d5480e7cb9b7a::t_e0f2d552facc47 1-31
+tests/templates/permissions.html
+  s_4d5480e7cb9b7a::t_4da4f578ff64a2 1-2
+tests/templates/rows.html
+  s_4d5480e7cb9b7a::t_f13011f9be4e31 1-2
+tests/test_settings_stream.py
+  s_4d5480e7cb9b7a::t_d7beca623e97cb 1-153
+uv.lock
+  s_4d5480e7cb9b7a::t_f1daf5354dd0c8 1-402
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6d59219552b59a4e0cf9b53bd940665f6aa72791",
+  "prompts": {},
+  "sessions": {
+    "s_4d5480e7cb9b7a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c5b7-d087-7771-acaf-9a46e7b66d73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    },
+    "s_cad17d8a303d4d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b8f0-2d54-7941-b96e-44ff959da85f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
