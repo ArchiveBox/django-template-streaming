@@ -16,7 +16,7 @@ uv add git+https://github.com/ArchiveBox/django-template-streaming.git
 
 ```mermaid
 flowchart LR
-    A["TemplateResponse"] --> B["Opening HTML"] --> C["Permission rows"] --> D["Closing HTML"]
+    A["TemplateResponse"] --> B["Opening HTML"] --> C["Book titles"] --> D["Closing HTML"]
 ```
 
 Run Django with an ASGI server such as Uvicorn, which can send a response in stages. With `DEBUG = False`, start from a view that returns a `TemplateResponse`. This gives your code a chance to choose which part of the page to render later.
