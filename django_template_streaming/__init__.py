@@ -1,4 +1,12 @@
-"""Stream one deferred template block under ASGI."""
+"""### `defer_key`
+
+Choose one context key for the [view and template tag](tests/test_settings_stream.py#L30).
+In the [page template](tests/templates/books.html), call the tag once where the [deferred fragment](tests/templates/rows.html) belongs.
+
+[`stream_ui_response`](#stream_ui_response) puts a function under that key for the current response.
+[`render_deferred_template`](#render_deferred_template) uses it to register the fragment. The browser receives
+the opening HTML, the fragment and the closing HTML in one request.
+"""
 
 from gzip import GzipFile
 from inspect import getclosurevars, isfunction

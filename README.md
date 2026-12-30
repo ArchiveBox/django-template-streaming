@@ -79,11 +79,20 @@ Django renders the complete page under WSGI, in debug mode, for range requests o
 
 ## API Reference
 
-[`render_deferred_template`](#render_deferred_template) · [`stream_ui_response`](#stream_ui_response) · [`UIGZipMiddleware`](#uigzipmiddleware)
+[`defer_key`](#defer_key) · [`render_deferred_template`](#render_deferred_template) · [`stream_ui_response`](#stream_ui_response) · [`UIGZipMiddleware`](#uigzipmiddleware)
+
+### `defer_key`
+
+Choose one context key for the [view and template tag](tests/test_settings_stream.py#L30).
+In the [page template](tests/templates/books.html), call the tag once where the [deferred fragment](tests/templates/rows.html) belongs.
+
+[`stream_ui_response`](#stream_ui_response) puts a function under that key for the current response.
+[`render_deferred_template`](#render_deferred_template) uses it to register the fragment. The browser receives
+the opening HTML, the fragment and the closing HTML in one request.
 
 ### `render_deferred_template`
 
-[`from django_template_streaming import render_deferred_template`](django_template_streaming/__init__.py#L27)
+[`from django_template_streaming import render_deferred_template`](django_template_streaming/__init__.py#L35)
 
 Call from a custom template tag at the point where the slower section belongs. Use the same `defer_key` as [`stream_ui_response`](#stream_ui_response).
 
@@ -98,7 +107,7 @@ render_deferred_template(
 
 ### `stream_ui_response`
 
-[`from django_template_streaming import stream_ui_response`](django_template_streaming/__init__.py#L56)
+[`from django_template_streaming import stream_ui_response`](django_template_streaming/__init__.py#L64)
 
 Call in a view before returning an unrendered `TemplateResponse` to display the start of a page sooner.
 
@@ -115,7 +124,7 @@ stream_ui_response(
 
 ### `UIGZipMiddleware`
 
-[`from django_template_streaming import UIGZipMiddleware`](django_template_streaming/__init__.py#L187)
+[`from django_template_streaming import UIGZipMiddleware`](django_template_streaming/__init__.py#L195)
 
 Add this class to `MIDDLEWARE` to send compressed page sections as they become available.
 
