@@ -6,7 +6,7 @@
 
 🌊 Let a browser display the start of a Django page while the server renders a slower section. The opening HTML, deferred content and closing HTML arrive in one HTTP response. This helps when a large list or report would otherwise delay the whole page.
 
-![The heading, four Jane Austen titles and the closing HTML arrive separately](docs/images/chunks.png)
+![The heading, four Jane Austen titles and the closing HTML arrive separately](https://raw.githubusercontent.com/ArchiveBox/django-template-streaming/main/docs/images/chunks.png)
 
 1. **Install**
 
@@ -66,14 +66,14 @@ flowchart LR
 ```
 
 - **Streaming** · ASGI server, `DEBUG = False`, successful GET request and one deferred block per page.
-- **Headers and cookies** · The browser receives these before the deferred [rows](tests/templates/rows.html) render.
+- **Headers and cookies** · The browser receives these before the deferred [rows](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/templates/rows.html) render.
 - **Compression** · `UIGZipMiddleware` compresses each piece of the stream and other eligible responses across the site.
 
-![The compressed response contains the same four books](docs/images/gzip.png)
+![The compressed response contains the same four books](https://raw.githubusercontent.com/ArchiveBox/django-template-streaming/main/docs/images/gzip.png)
 
-Django renders the complete page under WSGI, in debug mode, for range requests or when a callback needs the full HTML. The [working example](tests/test_settings_stream.py) uses the entire page to calculate an `ETag`, a value browsers use to detect changes.
+Django renders the complete page under WSGI, in debug mode, for range requests or when a callback needs the full HTML. The [working example](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/test_settings_stream.py) uses the entire page to calculate an `ETag`, a value browsers use to detect changes.
 
-![The complete catalog page has an ETag and a length of 143 bytes](docs/images/buffered.png)
+![The complete catalog page has an ETag and a length of 143 bytes](https://raw.githubusercontent.com/ArchiveBox/django-template-streaming/main/docs/images/buffered.png)
 
 [Django TemplateResponse](https://docs.djangoproject.com/en/5.2/ref/template-response/) · django-render-block ([PyPI](https://pypi.org/project/django-render-block/), [GitHub](https://github.com/clokep/django-render-block))
 
@@ -83,8 +83,8 @@ Django renders the complete page under WSGI, in debug mode, for range requests o
 
 ### `defer_key`
 
-Choose one context key for the [view and template tag](tests/test_settings_stream.py#L30).
-In the [page template](tests/templates/books.html), call the tag once where the [deferred fragment](tests/templates/rows.html) belongs.
+Choose one context key for the [view and template tag](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/test_settings_stream.py#L30).
+In the [page template](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/templates/books.html), call the tag once where the [deferred fragment](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/templates/rows.html) belongs.
 
 [`stream_ui_response`](#stream_ui_response) puts a function under that key for the current response.
 [`render_deferred_template`](#render_deferred_template) uses it to register the fragment. The browser receives
@@ -92,7 +92,7 @@ the opening HTML, the fragment and the closing HTML in one request.
 
 ### `render_deferred_template`
 
-[`from django_template_streaming import render_deferred_template`](django_template_streaming/__init__.py#L35)
+[`from django_template_streaming import render_deferred_template`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L35)
 
 Call from a custom template tag at the point where the slower section belongs. Use the same `defer_key` as [`stream_ui_response`](#stream_ui_response).
 
@@ -107,7 +107,7 @@ render_deferred_template(
 
 ### `stream_ui_response`
 
-[`from django_template_streaming import stream_ui_response`](django_template_streaming/__init__.py#L64)
+[`from django_template_streaming import stream_ui_response`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L64)
 
 Call in a view before returning an unrendered `TemplateResponse` to display the start of a page sooner.
 
@@ -124,7 +124,7 @@ stream_ui_response(
 
 ### `UIGZipMiddleware`
 
-[`from django_template_streaming import UIGZipMiddleware`](django_template_streaming/__init__.py#L195)
+[`from django_template_streaming import UIGZipMiddleware`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L195)
 
 Add this class to `MIDDLEWARE` to send compressed page sections as they become available.
 
