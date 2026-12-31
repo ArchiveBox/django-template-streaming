@@ -118,7 +118,9 @@ from django.db.models import Count
 def language_totals(context):
     rows = context["rows"]
     return render_deferred_template(
-        context, "totals.html", defer_key="defer_rows",
+        context,
+        "totals.html",
+        defer_key="defer_rows",
         values=lambda: {"totals": list(rows.order_by().values("language").annotate(count=Count("pk")))},
     )
 ```
