@@ -4,7 +4,12 @@
 ![Django 5.2+](https://img.shields.io/badge/Django-5.2%2B-0C4B33?logo=django&logoColor=white)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-306998?logo=python&logoColor=white)
 
-🌊 Let a browser display the start of a Django page while the server renders a slower section. The opening HTML, deferred content and closing HTML arrive in one HTTP response. This helps when a large list or report would otherwise delay the whole page.
+🌊 **Show the start of a Django page while a slower section loads.** A reader can see a report heading and filters while Django retrieves the rows. The browser receives the entire page in one request.
+
+- **Defer one section.** Keep the header, navigation and footer in the main template. Render the expensive part in a separate template with the same variables.
+- **Delay the database query.** Pass a lazy queryset or a function that fetches the data when Django renders the section.
+- **Keep forms working.** Cookies and headers travel with the opening HTML. Include the CSRF token in the main template for forms that submit changes.
+- **Compress as you go.** Optional gzip middleware sends each compressed chunk as it becomes available.
 
 ![The heading, four Jane Austen titles and the closing HTML arrive separately](https://raw.githubusercontent.com/ArchiveBox/django-template-streaming/main/docs/images/chunks.png)
 
@@ -19,10 +24,12 @@
    ```python
    from django.template.response import TemplateResponse
    from django_template_streaming import stream_ui_response
+   from catalog.models import Book
 
 
-   def render_list(request, queryset):
-       response = TemplateResponse(request, "list.html", {"rows": queryset})
+   def books(request):
+       rows = Book.objects.filter(author="Jane Austen").order_by("title")
+       response = TemplateResponse(request, "books.html", {"rows": rows})
        return stream_ui_response(request, response, defer_key="defer_rows")
    ```
 
@@ -40,18 +47,18 @@
        return render_deferred_template(context, "rows.html", defer_key="defer_rows", values={"rows": context["rows"]})
    ```
 
-4. **`templates/list.html`**
+4. **`templates/books.html`**
 
    ```html
    {% load rows %}
-   <h1>Results</h1>
+   <h1>Books by Jane Austen</h1>
    <ul>{% render_rows %}</ul>
    ```
 
 5. **`templates/rows.html`**
 
    ```html
-   {% for row in rows %}<li>{{ row }}</li>{% endfor %}
+   {% for row in rows %}<li>{{ row.title }}</li>{% endfor %}
    ```
 
 6. **`settings.py` · Optional gzip compression**
@@ -65,17 +72,19 @@ flowchart LR
     A["TemplateResponse"] --> B["Opening HTML"] --> C["Deferred HTML"] --> D["Closing HTML"]
 ```
 
-- **Streaming** · ASGI server, `DEBUG = False`, successful GET request and one deferred block per page.
-- **Headers and cookies** · The browser receives these before the deferred [rows](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/templates/rows.html) render.
-- **Compression** · `UIGZipMiddleware` compresses each piece of the stream and other eligible responses across the site.
+| Request | Response |
+|---|---|
+| Successful GET under ASGI with `DEBUG=False` and one deferred section | The browser receives the heading, then the rows and closing HTML |
+| Browser requests gzip | `UIGZipMiddleware` compresses each chunk and sets `Vary: Accept-Encoding` |
+| WSGI, debug mode, range requests or a repeated section | Django renders the page in full |
 
 ![The compressed response contains the same four books](https://raw.githubusercontent.com/ArchiveBox/django-template-streaming/main/docs/images/gzip.png)
 
-Django renders the complete page under WSGI, in debug mode, for range requests or when a callback needs the full HTML. The [working example](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/test_settings_stream.py) uses the entire page to calculate an `ETag`, a value browsers use to detect changes.
+A callback that computes an `ETag` needs the complete document to identify a particular version of the page. The [catalog example](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/test_settings_stream.py) shows how that same view returns the full HTML for this case.
 
 ![The complete catalog page has an ETag and a length of 143 bytes](https://raw.githubusercontent.com/ArchiveBox/django-template-streaming/main/docs/images/buffered.png)
 
-[Django TemplateResponse](https://docs.djangoproject.com/en/5.2/ref/template-response/) · django-render-block ([PyPI](https://pypi.org/project/django-render-block/), [GitHub](https://github.com/clokep/django-render-block))
+[ArchiveBox settings pages](https://github.com/ArchiveBox/ArchiveBox/blob/dev/archivebox/core/settings_stream.py) · [Django TemplateResponse](https://docs.djangoproject.com/en/5.2/ref/template-response/) · django-render-block ([PyPI](https://pypi.org/project/django-render-block/), [GitHub](https://github.com/clokep/django-render-block))
 
 ## API Reference
 
@@ -99,10 +108,19 @@ Call from a custom template tag at the point where the slower section belongs. U
 The tag keeps the current template variables for later rendering. Supply a function as `values` to fetch the section's
 data only when it renders. If streaming is unavailable, the tag renders it immediately.
 
+For example, count the books by language after sending the catalog heading.
+
 ```python
-render_deferred_template(
-    context, template_name, *, defer_key, values, prepare_key=None,
-)
+from django.db.models import Count
+
+
+@register.simple_tag(takes_context=True)
+def language_totals(context):
+    rows = context["rows"]
+    return render_deferred_template(
+        context, "totals.html", defer_key="defer_rows",
+        values=lambda: {"totals": list(rows.order_by().values("language").annotate(count=Count("pk")))},
+    )
 ```
 
 ### `stream_ui_response`
@@ -115,12 +133,8 @@ For eligible ASGI requests with `DEBUG=False`, the function adds `defer_key` to 
 When Django renders the page, the browser receives the opening HTML before the section marked by [`render_deferred_template`](#render_deferred_template).
 Set cookies and headers before this section runs.
 
-```python
-stream_ui_response(
-    request, response, *, defer_key, on_stream=None, template_path=None,
-    template_dirs=None, middleware_chains=None, installed_apps=None,
-)
-```
+- `on_stream` receives the streaming response. Use it to record which requests streamed.
+- `template_path`, `template_dirs`, `middleware_chains` and `installed_apps` let you opt in only the configurations you’ve checked. This is useful when one installation overrides a shared template.
 
 ### `UIGZipMiddleware`
 
