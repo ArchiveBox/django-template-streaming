@@ -102,6 +102,12 @@ the opening HTML, the fragment and the closing HTML in one request.
 
 [`from django_template_streaming import render_deferred_template`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L35)
 
+```text
+def render_deferred_template(
+    context, template_name, *, defer_key, values, prepare_key=None,
+): ...
+```
+
 Call from a custom template tag at the point where the slower section belongs. Use the same `defer_key` as
 [`stream_ui_response`](#stream_ui_response).
 
@@ -126,15 +132,16 @@ def language_totals(context):
     )
 ```
 
-```text
-render_deferred_template(
-    context, template_name, *, defer_key, values, prepare_key=None,
-)
-```
-
 ### `stream_ui_response`
 
 [`from django_template_streaming import stream_ui_response`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L83)
+
+```text
+def stream_ui_response(
+    request, response, *, defer_key, on_stream=None, template_path=None,
+    template_dirs=None, middleware_chains=None, installed_apps=None,
+): ...
+```
 
 Call in a view before returning an unrendered `TemplateResponse` to display the start of a page sooner.
 
@@ -147,16 +154,14 @@ Set cookies and headers before this section runs.
 - `template_path`, `template_dirs`, `middleware_chains` and `installed_apps` restrict streaming to tested
   configurations. This is useful when one installation overrides a shared template.
 
-```text
-stream_ui_response(
-    request, response, *, defer_key, on_stream=None, template_path=None,
-    template_dirs=None, middleware_chains=None, installed_apps=None,
-)
-```
-
 ### `UIGZipMiddleware`
 
 [`from django_template_streaming import UIGZipMiddleware`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L219)
+
+```text
+class UIGZipMiddleware(GZipMiddleware):
+    def process_response(self, request, response): ...
+```
 
 Add this class to `MIDDLEWARE` to send compressed page sections as they become available.
 
