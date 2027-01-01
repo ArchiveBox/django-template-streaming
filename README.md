@@ -102,10 +102,8 @@ the opening HTML, the fragment and the closing HTML in one request.
 
 [`from django_template_streaming import render_deferred_template`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L35)
 
-```text
-def render_deferred_template(
-    context, template_name, *, defer_key, values, prepare_key=None,
-): ...
+```python
+def render_deferred_template(context, template_name, *, defer_key, values, prepare_key=None): ...
 ```
 
 Call from a custom template tag at the point where the slower section belongs. Use the same `defer_key` as
@@ -136,10 +134,9 @@ def language_totals(context):
 
 [`from django_template_streaming import stream_ui_response`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L83)
 
-```text
+```python
 def stream_ui_response(
-    request, response, *, defer_key, on_stream=None, template_path=None,
-    template_dirs=None, middleware_chains=None, installed_apps=None,
+    request, response, *, defer_key, on_stream=None, template_path=None, template_dirs=None, middleware_chains=None, installed_apps=None
 ): ...
 ```
 
@@ -158,7 +155,7 @@ Set cookies and headers before this section runs.
 
 [`from django_template_streaming import UIGZipMiddleware`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L219)
 
-```text
+```python
 class UIGZipMiddleware(GZipMiddleware):
     def process_response(self, request, response): ...
 ```
