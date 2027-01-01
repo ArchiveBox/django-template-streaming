@@ -126,7 +126,7 @@ def language_totals(context):
     )
 ```
 
-```python
+```text
 render_deferred_template(
     context, template_name, *, defer_key, values, prepare_key=None,
 )
@@ -147,7 +147,7 @@ Set cookies and headers before this section runs.
 - `template_path`, `template_dirs`, `middleware_chains` and `installed_apps` restrict streaming to tested
   configurations. This is useful when one installation overrides a shared template.
 
-```python
+```text
 stream_ui_response(
     request, response, *, defer_key, on_stream=None, template_path=None,
     template_dirs=None, middleware_chains=None, installed_apps=None,
