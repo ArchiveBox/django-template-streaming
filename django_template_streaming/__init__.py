@@ -1,10 +1,10 @@
 """### `defer_key`
 
-Choose one context key for the [view and template tag](tests/test_settings_stream.py#L30).
+Choose one context key for the [view and template tag](tests/test_settings_stream.py).
 In the [page template](tests/templates/books.html), call the tag once where the [deferred fragment](tests/templates/rows.html) belongs.
 
-[`stream_ui_response`](#stream_ui_response) puts a function under that key for the current response.
-[`render_deferred_template`](#render_deferred_template) uses it to register the fragment. The browser receives
+`stream_ui_response` puts a function under that key for the current response.
+`render_deferred_template` uses it to register the fragment. The browser receives
 the opening HTML, the fragment and the closing HTML in one request.
 """
 
@@ -33,10 +33,29 @@ def _csrf_callback(callback, request):
 
 
 def render_deferred_template(context, template_name, *, defer_key, values, prepare_key=None):
-    """Call from a custom template tag at the point where the slower section belongs. Use the same `defer_key` as `stream_ui_response`.
+    """Call from a custom template tag at the point where the slower section belongs. Use the same `defer_key` as
+    `stream_ui_response`.
 
-    The tag keeps the current template variables for later rendering. Supply a function as `values` to fetch the section's
+    The tag keeps the current template variables for later rendering. Supply a function as `values` to fetch the
+    section's
     data only when it renders. If streaming is unavailable, the tag renders it immediately.
+
+    For example, count the books by language after sending the catalog heading.
+
+    ```python
+    from django.db.models import Count
+
+
+    @register.simple_tag(takes_context=True)
+    def language_totals(context):
+        rows = context["rows"]
+        return render_deferred_template(
+            context,
+            "totals.html",
+            defer_key="defer_rows",
+            values=lambda: {"totals": list(rows.order_by().values("language").annotate(count=Count("pk")))},
+        )
+    ```
     """
     template = context.template.engine.get_template(template_name)
     prepare = context.get(prepare_key) if prepare_key else None
@@ -67,8 +86,13 @@ def stream_ui_response(
     """Call in a view before returning an unrendered `TemplateResponse` to display the start of a page sooner.
 
     For eligible ASGI requests with `DEBUG=False`, the function adds `defer_key` to the response context.
-    When Django renders the page, the browser receives the opening HTML before the section marked by `render_deferred_template`.
+    When Django renders the page, the browser receives the opening HTML before the section marked by
+    `render_deferred_template`.
     Set cookies and headers before this section runs.
+
+    - `on_stream` receives the streaming response. Use it to record which requests streamed.
+    - `template_path`, `template_dirs`, `middleware_chains` and `installed_apps` restrict streaming to tested
+      configurations. This is useful when one installation overrides a shared template.
     """
     if (
         not isinstance(request, ASGIRequest)
@@ -195,7 +219,8 @@ async def _compress_async_ui(sequence, max_random_bytes):
 class UIGZipMiddleware(GZipMiddleware):
     """Add this class to `MIDDLEWARE` to send compressed page sections as they become available.
 
-    When a browser accepts gzip, Django compresses each chunk of an asynchronous response and updates the response headers.
+    When a browser accepts gzip, Django compresses each chunk of an asynchronous response and updates the
+    response headers.
     The browser can display the first chunk while the server prepares the next one.
     """
 

@@ -91,20 +91,22 @@ flowchart LR
 
 ### `defer_key`
 
-Choose one context key for the [view and template tag](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/test_settings_stream.py#L30).
+Choose one context key for the [view and template tag](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/test_settings_stream.py).
 In the [page template](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/templates/books.html), call the tag once where the [deferred fragment](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/templates/rows.html) belongs.
 
-[`stream_ui_response`](#stream_ui_response) puts a function under that key for the current response.
-[`render_deferred_template`](#render_deferred_template) uses it to register the fragment. The browser receives
+`stream_ui_response` puts a function under that key for the current response.
+`render_deferred_template` uses it to register the fragment. The browser receives
 the opening HTML, the fragment and the closing HTML in one request.
 
 ### `render_deferred_template`
 
 [`from django_template_streaming import render_deferred_template`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L35)
 
-Call from a custom template tag at the point where the slower section belongs. Use the same `defer_key` as [`stream_ui_response`](#stream_ui_response).
+Call from a custom template tag at the point where the slower section belongs. Use the same `defer_key` as
+[`stream_ui_response`](#stream_ui_response).
 
-The tag keeps the current template variables for later rendering. Supply a function as `values` to fetch the section's
+The tag keeps the current template variables for later rendering. Supply a function as `values` to fetch the
+section's
 data only when it renders. If streaming is unavailable, the tag renders it immediately.
 
 For example, count the books by language after sending the catalog heading.
@@ -124,24 +126,40 @@ def language_totals(context):
     )
 ```
 
+```python
+render_deferred_template(
+    context, template_name, *, defer_key, values, prepare_key=None,
+)
+```
+
 ### `stream_ui_response`
 
-[`from django_template_streaming import stream_ui_response`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L64)
+[`from django_template_streaming import stream_ui_response`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L83)
 
 Call in a view before returning an unrendered `TemplateResponse` to display the start of a page sooner.
 
 For eligible ASGI requests with `DEBUG=False`, the function adds `defer_key` to the response context.
-When Django renders the page, the browser receives the opening HTML before the section marked by [`render_deferred_template`](#render_deferred_template).
+When Django renders the page, the browser receives the opening HTML before the section marked by
+[`render_deferred_template`](#render_deferred_template).
 Set cookies and headers before this section runs.
 
 - `on_stream` receives the streaming response. Use it to record which requests streamed.
-- `template_path`, `template_dirs`, `middleware_chains` and `installed_apps` restrict streaming to tested configurations. This is useful when one installation overrides a shared template.
+- `template_path`, `template_dirs`, `middleware_chains` and `installed_apps` restrict streaming to tested
+  configurations. This is useful when one installation overrides a shared template.
+
+```python
+stream_ui_response(
+    request, response, *, defer_key, on_stream=None, template_path=None,
+    template_dirs=None, middleware_chains=None, installed_apps=None,
+)
+```
 
 ### `UIGZipMiddleware`
 
-[`from django_template_streaming import UIGZipMiddleware`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L195)
+[`from django_template_streaming import UIGZipMiddleware`](https://github.com/ArchiveBox/django-template-streaming/blob/main/django_template_streaming/__init__.py#L219)
 
 Add this class to `MIDDLEWARE` to send compressed page sections as they become available.
 
-When a browser accepts gzip, Django compresses each chunk of an asynchronous response and updates the response headers.
+When a browser accepts gzip, Django compresses each chunk of an asynchronous response and updates the
+response headers.
 The browser can display the first chunk while the server prepares the next one.
