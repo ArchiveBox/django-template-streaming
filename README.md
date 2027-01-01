@@ -4,12 +4,11 @@
 ![Django 5.2+](https://img.shields.io/badge/Django-5.2%2B-0C4B33?logo=django&logoColor=white)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-306998?logo=python&logoColor=white)
 
-🌊 **Show the start of a Django page while a slower section loads.** A reader can see a report heading and filters while Django retrieves the rows. The browser receives the entire page in one request.
+🌊 **Display part of a Django page while the rest loads.**
 
-- **Defer one section.** Keep the header, navigation and footer in the main template. Render the expensive part in a separate template with the same variables.
-- **Delay the database query.** Pass a lazy queryset or a function that fetches the data when Django renders the section.
-- **Keep forms working.** Cookies and headers travel with the opening HTML. Include the CSRF token in the main template for forms that submit changes.
-- **Compress as you go.** Optional gzip middleware sends each compressed chunk as it becomes available.
+- Show navigation and controls before slower content.
+- Load the entire page in one request.
+- Compress the response as it streams.
 
 ![The heading, four Jane Austen titles and the closing HTML arrive separately](https://raw.githubusercontent.com/ArchiveBox/django-template-streaming/main/docs/images/chunks.png)
 
@@ -69,7 +68,7 @@
 
 ```mermaid
 flowchart LR
-    A["TemplateResponse"] --> B["Opening HTML"] --> C["Deferred HTML"] --> D["Closing HTML"]
+    A["Open report"] --> B["Title and filters appear"] --> C["Results arrive"] --> D["Page complete"]
 ```
 
 | Request | Response |
@@ -80,7 +79,7 @@ flowchart LR
 
 ![The compressed response contains the same four books](https://raw.githubusercontent.com/ArchiveBox/django-template-streaming/main/docs/images/gzip.png)
 
-A callback that computes an `ETag` needs the complete document to identify a particular version of the page. The [catalog example](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/test_settings_stream.py) shows how that same view returns the full HTML for this case.
+[Full-page rendering with an `ETag`](https://github.com/ArchiveBox/django-template-streaming/blob/main/tests/test_settings_stream.py)
 
 ![The complete catalog page has an ETag and a length of 143 bytes](https://raw.githubusercontent.com/ArchiveBox/django-template-streaming/main/docs/images/buffered.png)
 
@@ -136,7 +135,7 @@ When Django renders the page, the browser receives the opening HTML before the s
 Set cookies and headers before this section runs.
 
 - `on_stream` receives the streaming response. Use it to record which requests streamed.
-- `template_path`, `template_dirs`, `middleware_chains` and `installed_apps` let you opt in only the configurations you’ve checked. This is useful when one installation overrides a shared template.
+- `template_path`, `template_dirs`, `middleware_chains` and `installed_apps` restrict streaming to tested configurations. This is useful when one installation overrides a shared template.
 
 ### `UIGZipMiddleware`
 
