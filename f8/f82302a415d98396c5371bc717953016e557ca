@@ -1,0 +1,19 @@
+AGENTS.md
+  s_7b8a3986a04f15::t_784e40c532404d 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f8f82302a415d98396c5371bc717953016e557ca",
+  "prompts": {},
+  "sessions": {
+    "s_7b8a3986a04f15": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d4ce-dd7c-7f51-9eea-42faf25e1954",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
